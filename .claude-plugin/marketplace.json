@@ -6,7 +6,7 @@
     {
       "name": "neo-tema",
       "source": "./plugins/neo-tema",
-      "description": "Tema de Neotecnologías para la app de escritorio de Claude: aurora de puntos braille en los azules de la marca sobre navy, con el isotipo en puntos."
+      "description": "Tema de Neotecnologías para la app de escritorio de Claude: aurora de puntos braille en los azules de la marca, con el isotipo en puntos; sigue el modo claro u oscuro de la app."
     }
   ]
 }

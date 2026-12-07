@@ -6,26 +6,37 @@ import { makeColors } from './make-colors.js'
 const ESCENA = 'red-neo'
 
 /**
- * El navy de los paneles: barra lateral, barra superior, menús (modelo, ajustes), caja del mensaje y mensajes enviados.
- * La app mezcla el tinte del vidrio con las superficies para pintar esas piezas, así que tinte y superficies 1 a 3
- * llevan el mismo color y todo sale parejo.
+ * El navy de los paneles en modo oscuro: barra lateral, barra superior, menús (modelo, ajustes), caja del mensaje y
+ * mensajes enviados. Es el mismo navy del fondo de la escena, así todo sale parejo y el velo que la app pone sobre el
+ * chat (sin GPU, 70 % como mínimo) no se nota.
  */
-// Es el mismo navy del fondo de la escena: así el velo que la app pone sobre el chat (sin GPU, 70 % del tinte
-// como mínimo) es del color del fondo y no se nota.
 const PANEL = '#0B1528'
-/** El velo sobre el chat (tinte del vidrio). La app también lo mezcla en las barras y la caja, que se oscurecen un poco. */
-const VELO = '#070E1D'
+/** Lo mismo en modo claro: el papel azul muy pálido de la escena de día. */
+const PANEL_CLARO = '#EEF3FC'
 
 // Colores de neotecnologias.com: azul #0750FC, navy #162234 y azules pálidos.
-// La escena es nocturna, así que el tema fija el modo oscuro.
+// El tema trae los dos modos y sigue el tema global de Claude: la escena cambia de colores con
+// `prefers-color-scheme` y la paleta con el modo de la app.
 const { theme, problems } = makeColors({
   label: 'Neotecnologías',
-  only: 'dark',
   // El panel de archivos y el resaltado del código toman el fondo del tema de código, no de la paleta:
-  // Solo se elige por nombre entre los de la app. Night Owl (#011627) es el de fondo más cercano al navy de los paneles.
-  codeTheme: { dark: 'night-owl' },
+  // solo se elige por nombre entre los de la app. Night Owl (#011627) es el de fondo más cercano al navy de los paneles.
+  codeTheme: { light: 'github-light', dark: 'night-owl' },
   // pro (literales en el código) no tiene color en la web: violeta para no confundirlo con el azul.
   roles: { accent: '#0750FC', danger: '#E5484D', success: '#00B870', warning: '#F4B400', pro: '#7A4DFF' },
+  light: {
+    gray: {
+      anchors: {
+        'surface-0': PANEL_CLARO,
+        'surface-1': PANEL_CLARO,
+        'surface-2': PANEL_CLARO,
+        'surface-3': PANEL_CLARO,
+        'text-primary': '#162234',
+        'text-secondary': '#34445F',
+        'text-muted': '#4F5F7C',
+      },
+    },
+  },
   dark: {
     gray: {
       anchors: {
@@ -42,16 +53,12 @@ const { theme, problems } = makeColors({
   },
 })
 
-// Probado el 17-nov-2026 en la app de escritorio: la barra lateral, la superior y la caja del mensaje salen
-// opacas con o sin `colors`, así que el vidrio no depende de la paleta. `glass` se deja por si la app lo aplica luego.
 const LOOK: ThemeSetArgs = {
   colors: theme,
-  overrideColorScheme: 'dark',
-  // Paneles de vidrio navy sobre la escena.
-  // Con vidrio la franja detrás de la caja del mensaje es transparente (sin vidrio la app la pinta opaca).
+  // Paneles de vidrio sobre la escena. Sin `tint` el velo toma el color de los paneles del modo que se ve (navy en
+  // oscuro, papel pálido en claro): un tinte fijo dejaría un velo navy sobre el chat en modo claro.
   // Opacidad mínima: sin GPU la app usa 70 % igual; con GPU deja ver casi toda la escena.
-  // El tinte es el color del velo: un poco más oscuro que el fondo para que el chat se lea sobre una zona más honda.
-  backdrop: { scene: ESCENA, glass: { blur: 24, tint: VELO, opacity: 0.15 } },
+  backdrop: { scene: ESCENA, glass: { blur: 24, opacity: 0.15 } },
 }
 
 // Escena fija: se arma una sola vez, sin redibujar por cuadros.
@@ -80,6 +87,6 @@ export const register: Register = on => {
     const { Svg } = $.ui.resolve(e)
     svg ??= escenaNeo(0)
 
-    return <Svg source={svg} alt="Aurora de puntos braille de cian a violeta y el isotipo de Neotecnologías" isInteractive />
+    return <Svg source={svg} alt="Aurora de puntos braille en los azules de la marca y el isotipo de Neotecnologías" isInteractive />
   })
 }

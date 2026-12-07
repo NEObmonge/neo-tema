@@ -2,17 +2,62 @@
 // degradado cian → azul → violeta. Los puntos titilan y el tono de toda la veta se mece despacio entre cian y
 // violeta. Al pie, el isotipo de Neotecnologías en puntos. El centro, donde va el texto, queda limpio.
 // Solo arma texto: sin DOM ni importaciones, la misma salida en cada carga.
+// Los colores van en clases del <style> de la escena: los del modo oscuro por defecto y los del claro en
+// `@media (prefers-color-scheme: light)`, así la escena cambia sola cuando cambia el tema de la app.
 
 const W = 1600
 const H = 1000
 /** Distancia entre puntos: un carácter braille son 2x4 puntos, con una columna y una fila de aire. */
 const PASO = 8
 
-const PAPEL = '#0B1528'
-// Los azules de neotecnologias.com: celeste pálido arriba → #0750FC → azul hondo abajo.
-const VETA = ['#CDDCFE', '#8FAEFF', '#4D7CFF', '#0750FC', '#0E3A9F']
-const LOGO = ['#EEF3FF', '#AEC6FF']
-const AURA = '#14307A'
+/** Un color de parada de degradado y su opacidad. */
+type Parada = readonly [color: string, opacidad: number]
+
+/** Los colores de la escena en un modo. */
+type Tonos = {
+  papel: string
+  /** La veta, de arriba abajo. */
+  veta: readonly string[]
+  /** El isotipo, de arriba a la izquierda abajo a la derecha. */
+  logo: readonly string[]
+  aura: Parada
+  /** Luz violeta abajo a la izquierda: centro y mitad. */
+  lado: readonly [Parada, Parada]
+  /** Luz celeste arriba a la izquierda. */
+  lado2: Parada
+  /** Franja azul bajo la barra superior. */
+  techo: Parada
+  /** Luz azul detrás de la caja del mensaje: centro y mitad. */
+  pie: readonly [Parada, Parada]
+}
+
+// Los azules de neotecnologias.com sobre navy: celeste pálido arriba → #0750FC → azul hondo abajo.
+export const OSCURO: Tonos = {
+  papel: '#0B1528',
+  veta: ['#CDDCFE', '#8FAEFF', '#4D7CFF', '#0750FC', '#0E3A9F'],
+  logo: ['#EEF3FF', '#AEC6FF'],
+  aura: ['#14307A', 0.9],
+  lado: [['#6A45E0', 0.6], ['#2A3FA8', 0.3]],
+  lado2: ['#1F8FD8', 0.45],
+  techo: ['#2F7BFF', 0.32],
+  pie: [['#0750FC', 0.55], ['#3B2FA0', 0.18]],
+}
+
+// La misma escena de día: papel azul muy pálido, la veta de celeste a azul hondo y el isotipo en el azul de la marca.
+// Las luces bajan de opacidad para que el fondo siga claro detrás del texto.
+export const CLARO: Tonos = {
+  papel: '#EEF3FC',
+  veta: ['#B4C8F8', '#7C9DF7', '#3D6EF8', '#0750FC', '#0B2E86'],
+  logo: ['#0750FC', '#162234'],
+  aura: ['#C9D8FF', 0.9],
+  lado: [['#B9A6F2', 0.45], ['#AFC0F5', 0.25]],
+  lado2: ['#9ED2F5', 0.45],
+  techo: ['#2F7BFF', 0.12],
+  pie: [['#0750FC', 0.2], ['#8E84E0', 0.08]],
+}
+
+/** Cuántos tonos de la paleta toma cada grupo de puntos. */
+const TONOS = 12
 
 /** Dónde corre la veta y dónde va el isotipo (unidades del viewBox). */
 const VETA_X = 1260
@@ -117,14 +162,15 @@ const BRILLOS = [0.4, 0.65, 1] as const
  * Agrupa los puntos por tono (12 de la paleta) y brillo. Cada grupo es un solo trazo: un segmento de largo cero por
  * punto con punta redonda, que se ve como un círculo. Así la escena tiene unas decenas de elementos en vez de cientos
  * de círculos, y la app la dibuja más rápido al cambiar de chat.
+ * El color sale de la clase (`clase` y el tono); `respaldo` lo pone también como atributo, el del modo oscuro.
  * `desvio` corre todos los tonos por la paleta; `titila` da a cada punto un brillo propio del cuadro.
  */
-function dibujar(puntos: readonly Punto[], colores: readonly string[], cuadro: number, desvio: number, titila: boolean, brilloFijo = 1): string {
+function dibujar(puntos: readonly Punto[], clase: string, respaldo: readonly string[], cuadro: number, desvio: number, titila: boolean, brilloFijo = 1): string {
   const grupos = new Map<string, string>()
   let r = 2
   for (const p of puntos) {
     r = p.r
-    const k = Math.round(Math.min(1, Math.max(0, p.color + desvio)) * 11)
+    const k = Math.round(Math.min(1, Math.max(0, p.color + desvio)) * (TONOS - 1))
     const b = titila ? BRILLOS[Math.floor(hash(p.semilla * 3.1 + cuadro * 7.3) * BRILLOS.length)] ?? 1 : brilloFijo
     const clave = `${k}|${b}`
     grupos.set(clave, `${grupos.get(clave) ?? ''}M${p.x} ${p.y}h0`)
@@ -132,7 +178,7 @@ function dibujar(puntos: readonly Punto[], colores: readonly string[], cuadro: n
   return [...grupos]
     .map(([clave, d]) => {
       const [k, b] = clave.split('|').map(Number)
-      return `<path d="${d}" fill="none" stroke="${paleta(colores, (k ?? 0) / 11)}" stroke-width="${r * 2}" stroke-linecap="round" opacity="${b}"/>`
+      return `<path class="${clase}${k ?? 0}" d="${d}" fill="none" stroke="${paleta(respaldo, (k ?? 0) / (TONOS - 1))}" stroke-width="${r * 2}" stroke-linecap="round" opacity="${b}"/>`
     })
     .join('')
 }
@@ -188,24 +234,55 @@ export const CUADROS = 12
 const VETA_PUNTOS = veta()
 const ISO_PUNTOS = isotipo()
 
+/** Una parada de degradado que toma su color de la clase: el atributo queda de respaldo con el del modo oscuro. */
+function parada(offset: string, clase: string, [color, opacidad]: Parada): string {
+  return `<stop offset="${offset}" class="${clase}" stop-color="${color}" stop-opacity="${opacidad}"/>`
+}
+
+/** Las reglas de color de un modo: el papel, las paradas de las luces y un tono por clase de punto. */
+function reglas(t: Tonos): string {
+  const stop = (clase: string, [color, opacidad]: Parada) => `.${clase}{stop-color:${color};stop-opacity:${opacidad}}`
+  const tonos = (clase: string, colores: readonly string[]) =>
+    Array.from({ length: TONOS }, (_, k) => `.${clase}${k}{stroke:${paleta(colores, k / (TONOS - 1))}}`).join('')
+  return [
+    `.p{fill:${t.papel}}`,
+    stop('z', [t.papel, 0]),
+    stop('a', t.aura),
+    stop('d0', t.lado[0]),
+    stop('d1', t.lado[1]),
+    stop('c', t.lado2),
+    stop('t0', t.techo),
+    stop('t1', [t.techo[0], 0]),
+    stop('e0', t.pie[0]),
+    stop('e1', t.pie[1]),
+    tonos('v', t.veta),
+    tonos('l', t.logo),
+  ].join('')
+}
+
+/** Los colores de la escena: los del modo oscuro y, si la app está en claro, los del claro. */
+const ESTILO = `<style>${reglas(OSCURO)}@media (prefers-color-scheme: light){${reglas(CLARO)}}</style>`
+
 export function escenaNeo(cuadro = 0): string {
   const fase = (2 * Math.PI * (cuadro % CUADROS)) / CUADROS
   const desvio = 0.18 * Math.sin(fase)
   const luz = r1(0.85 + 0.15 * Math.sin(fase + 1))
   const brilloLogo = r1(0.85 + 0.15 * Math.sin(fase * 2))
+  const o = OSCURO
+  const fin = parada('1', 'z', [o.papel, 0])
 
   // Luces de color detrás de los paneles de la app (barra lateral, barra superior y caja del mensaje):
   // el vidrio esmerilado las difumina, y así el panel se lee como vidrio y no como un bloque liso.
-  const defs = `<radialGradient id="aura" cx=".88" cy=".35" r=".55"><stop offset="0" stop-color="${AURA}" stop-opacity=".9"/><stop offset="1" stop-color="${PAPEL}" stop-opacity="0"/></radialGradient>
-<radialGradient id="lado" cx=".02" cy=".9" r=".45"><stop offset="0" stop-color="#6A45E0" stop-opacity=".6"/><stop offset=".5" stop-color="#2A3FA8" stop-opacity=".3"/><stop offset="1" stop-color="${PAPEL}" stop-opacity="0"/></radialGradient>
-<radialGradient id="lado2" cx=".04" cy=".12" r=".35"><stop offset="0" stop-color="#1F8FD8" stop-opacity=".45"/><stop offset="1" stop-color="${PAPEL}" stop-opacity="0"/></radialGradient>
-<linearGradient id="techo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F7BFF" stop-opacity=".32"/><stop offset=".09" stop-color="#2F7BFF" stop-opacity="0"/></linearGradient>
-<radialGradient id="pie" cx=".52" cy="1.04" r=".32"><stop offset="0" stop-color="#0750FC" stop-opacity=".55"/><stop offset=".6" stop-color="#3B2FA0" stop-opacity=".18"/><stop offset="1" stop-color="${PAPEL}" stop-opacity="0"/></radialGradient>`
+  const defs = `<radialGradient id="aura" cx=".88" cy=".35" r=".55">${parada('0', 'a', o.aura)}${fin}</radialGradient>
+<radialGradient id="lado" cx=".02" cy=".9" r=".45">${parada('0', 'd0', o.lado[0])}${parada('.5', 'd1', o.lado[1])}${fin}</radialGradient>
+<radialGradient id="lado2" cx=".04" cy=".12" r=".35">${parada('0', 'c', o.lado2)}${fin}</radialGradient>
+<linearGradient id="techo" x1="0" y1="0" x2="0" y2="1">${parada('0', 't0', o.techo)}${parada('.09', 't1', [o.techo[0], 0])}</linearGradient>
+<radialGradient id="pie" cx=".52" cy="1.04" r=".32">${parada('0', 'e0', o.pie[0])}${parada('.6', 'e1', o.pie[1])}${fin}</radialGradient>`
 
   const luces = `<g opacity="${luz}"><rect width="${W}" height="${H}" fill="url(#lado)"/><rect width="${W}" height="${H}" fill="url(#lado2)"/></g><rect width="${W}" height="${H}" fill="url(#techo)"/><rect width="${W}" height="${H}" fill="url(#pie)" opacity="${luz}"/>`
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs>${defs}</defs>
-<rect width="${W}" height="${H}" fill="${PAPEL}"/><rect width="${W}" height="${H}" fill="url(#aura)"/>${luces}
-${dibujar(VETA_PUNTOS, VETA, cuadro, desvio, true)}${dibujar(ISO_PUNTOS, LOGO, cuadro, 0, false, brilloLogo)}
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">${ESTILO}<defs>${defs}</defs>
+<rect class="p" width="${W}" height="${H}" fill="${o.papel}"/><rect width="${W}" height="${H}" fill="url(#aura)"/>${luces}
+${dibujar(VETA_PUNTOS, 'v', o.veta, cuadro, desvio, true)}${dibujar(ISO_PUNTOS, 'l', o.logo, cuadro, 0, false, brilloLogo)}
 </svg>`
 }

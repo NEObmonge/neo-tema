@@ -4,7 +4,7 @@ Marketplace de plugins de Claude Code con el tema de Neotecnologías para la app
 
 | Plugin | Qué es |
 |---|---|
-| [`neo-tema`](plugins/neo-tema) | Aurora de puntos braille en los azules de la marca sobre navy, con el isotipo en puntos. |
+| [`neo-tema`](plugins/neo-tema) | Aurora de puntos braille en los azules de la marca, con el isotipo en puntos; navy en modo oscuro y papel azul pálido en modo claro. |
 
 ## Instalar
 
